@@ -1,0 +1,60 @@
+object frmZwischenzeitLog: TfrmZwischenzeitLog
+  Left = 0
+  Top = 0
+  Caption = 'Zwischenzeiten'
+  ClientHeight = 454
+  ClientWidth = 328
+  Color = clBtnFace
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -12
+  Font.Name = 'Segoe UI'
+  Font.Style = []
+  OnClose = FormClose
+  TextHeight = 15
+  object memoZwischenzeit: TMemo
+    AlignWithMargins = True
+    Left = 10
+    Top = 10
+    Width = 308
+    Height = 388
+    Margins.Left = 10
+    Margins.Top = 10
+    Margins.Right = 10
+    Margins.Bottom = 10
+    Align = alClient
+    ReadOnly = True
+    ScrollBars = ssBoth
+    TabOrder = 0
+    ExplicitLeft = 5
+    ExplicitWidth = 604
+  end
+  object pnlButtons: TPanel
+    Left = 0
+    Top = 408
+    Width = 328
+    Height = 46
+    Align = alBottom
+    BevelOuter = bvNone
+    TabOrder = 1
+    ExplicitWidth = 624
+    object btnSchliessen: TButton
+      AlignWithMargins = True
+      Left = 243
+      Top = 10
+      Width = 75
+      Height = 26
+      Margins.Top = 10
+      Margins.Right = 10
+      Margins.Bottom = 10
+      Align = alRight
+      Caption = '&Schlie'#223'en'
+      ModalResult = 8
+      TabOrder = 0
+      OnClick = btnSchliessenClick
+      ExplicitLeft = 272
+      ExplicitTop = 8
+      ExplicitHeight = 25
+    end
+  end
+end
