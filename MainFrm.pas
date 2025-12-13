@@ -53,7 +53,6 @@ type
     lblZwischenWertSek: TLabel;
     btnZwischenzeit: TButton;
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
-    procedure btnStartTimerClick(Sender: TObject);
     procedure btnStopTimerClick(Sender: TObject);
     procedure cbxArtChange(Sender: TObject);
     procedure btnErweiterteEinstellungenClick(Sender: TObject);
@@ -64,6 +63,7 @@ type
     procedure btnSchliessenClick(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure btnZwischenzeitClick(Sender: TObject);
+    procedure btnStartTimerClick(Sender: TObject);
   private
     { Private-Deklarationen }
     FTimer: TTimer;
@@ -94,6 +94,7 @@ type
     procedure LoadData(const AFilename: string);
     procedure SaveData(const AFilename: string);
     procedure ChangeStartStopButton(ANeuerButtonAktiv: TNeuerButtonAktiv);
+    procedure DoStartTimer();
     procedure Init();
   public
     { Public-Deklarationen }
@@ -118,6 +119,10 @@ const
   cKfgLaufzeitMinuten = 'LaufzeitMinuten=';
   cKfgLaufzeitSekunden = 'LaufzeitSekunden=';
   cKfgStoppuhr = 'Stoppuhr=';
+  cKfgWdhVerz = 'WiederholteVerzoegerung=';
+  cAktuelleLaufzeitStd = 'AktuelleLaufzeitStd=';
+  cAktuelleLaufzeitMin = 'AktuelleLaufzeitMin=';
+  cAktuelleLaufzeitSek = 'AktuelleLaufzeitSek=';
 
 implementation
 
@@ -177,12 +182,13 @@ begin
   Self.Close;
 end;
 
-procedure TfrmMain.btnStartTimerClick(Sender: TObject);
+procedure TfrmMain.DoStartTimer;
 var
   LVerzTime: Cardinal;
 begin
   Init();
   TfrmZwischenzeitLog.WriteActionZwsIfShown(zwsmaTimerStart);
+  btnKonfigurationLaden.Enabled := False;
   FZaehlrichtungAufsteigend := IstZaehlrichtungAufsteigend();
   btnZwischenzeit.Enabled := True;
   FStoppUhr := IstStoppuhr();
@@ -254,11 +260,17 @@ begin
   FTimer.Enabled := True;
 end;
 
+procedure TfrmMain.btnStartTimerClick(Sender: TObject);
+begin
+  DoStartTimer();
+end;
+
 procedure TfrmMain.btnStopTimerClick(Sender: TObject);
 begin
   FTimer.Enabled := False;
   ChangeStartStopButton(nbaStart);
   btnZwischenzeit.Enabled := False;
+  btnKonfigurationLaden.Enabled := True;
   lblStunde.Caption := '00';
   lblMinute.Caption := '00';
   lblSekunde.Caption := '00';
@@ -340,32 +352,7 @@ begin
   TfrmZwischenzeitLog.TerminateZwsWindow();
   if cbSpeichernBeimSchliessen.Checked then
   begin
-    Einstellungen := TStringList.Create;
-    try
-      Einstellungen.Add(cKfgAutoladen + BoolToStr(cbLadenBeiNaechstemStart.Checked));
-      Einstellungen.Add(cKfgSignaltypDialog + BoolToStr(cbSignalton.Checked));
-      Einstellungen.Add(cKfgSignaltypNachricht + BoolToStr(cbSignalnachricht.Checked));
-      Einstellungen.Add(cKfgZaehlrichtungAufsteigend + BoolToStr(IstZaehlrichtungAufsteigend()));
-      Einstellungen.Add(cKfgAktualisierungsrate + IntToStr(cbxAktualisierungsrate.ItemIndex));
-      if edtZWASTunden.Text <> '' then
-        Einstellungen.Add(cKfgZwischenalarmStunden + edtZWASTunden.Text);
-      if edtZWAMinuten.Text <> '' then
-        Einstellungen.Add(cKfgZwischenalarmMinuten + edtZWAMinuten.Text);
-      if edtZWASekunden.Text <> '' then
-        Einstellungen.Add(cKfgZwischenalarmSekunden + edtZWASekunden.Text);
-      if edtOffset.Text <> '' then
-        Einstellungen.Add(cKfgStartverzoegerungSekunden + edtOffset.Text);
-      if edtAddStunden.Text <> '' then
-        Einstellungen.Add(cKfgLaufzeitStunden + edtAddStunden.Text);
-      if edtAddMinuten.Text <> '' then
-        Einstellungen.Add(cKfgLaufzeitMinuten + edtAddMinuten.Text);
-      if edtAddSekunden.Text <> '' then
-        Einstellungen.Add(cKfgLaufzeitSekunden + edtAddSekunden.Text);
-      Einstellungen.Add(cKfgStoppuhr + BoolToStr(IstStoppuhr));
-      Einstellungen.SaveToFile(cFilenameConfigFile);
-    finally
-      Einstellungen.Free;
-    end;
+    SaveData(cFilenameConfigFile);
   end;
 end;
 
@@ -502,6 +489,7 @@ begin
       Beep;
     if cbSignalnachricht.Checked then
       MessageDlg('Die voreingestellte Zeit ist abgelaufen.', TMsgDlgType.mtInformation, [mbClose], 0);
+    btnKonfigurationLaden.Enabled := True;
   end;
 end;
 
@@ -542,6 +530,7 @@ var
   LSignaltypDialog, LSignaltypNachricht, LZaehlrichtungAufsteigend, LIstStoppuhr: Boolean;
   LAktualisierungsrate, LZwischenalarmStunden, LZwischenalarmMinuten, LZwischenalarmSekunden: Integer;
   LStartverzoegerungSekunden, LLaufzeitStunden, LLaufzeitMinuten, LLaufzeitSekunden: Integer;
+  LWdhVerz, LAktStd, LAktMin, LAktSek: Integer;
 begin
   LSignaltypDialog := cbSignalton.Checked;
   LSignaltypNachricht := cbSignalnachricht.Checked;
@@ -555,6 +544,10 @@ begin
   LLaufzeitStunden := StrToIntDef(edtAddStunden.Text, 0);
   LLaufzeitMinuten := StrToIntDef(edtAddMinuten.Text, 0);
   LLaufzeitSekunden := StrToIntDef(edtAddSekunden.Text, 0);
+  LWdhVerz := 0;
+  LaktStd := 0;
+  LAktMin := 0;
+  LAktSek := 0;
   Einstellungen := TStringList.Create;
   try
     Einstellungen.LoadFromFile(AFilename);
@@ -583,15 +576,29 @@ begin
       else if Einstellungen[I].StartsWith(cKfgLaufzeitMinuten) then
         LLaufzeitMinuten := StrToInt(Einstellungen[I].Substring(Length(cKfgLaufzeitMinuten), Integer.MaxValue))
       else if Einstellungen[I].StartsWith(cKfgLaufzeitSekunden) then
-        LLaufzeitSekunden := StrToInt(Einstellungen[I].Substring(Length(cKfgLaufzeitSekunden), Integer.MaxValue));
+        LLaufzeitSekunden := StrToInt(Einstellungen[I].Substring(Length(cKfgLaufzeitSekunden), Integer.MaxValue))
+      else if Einstellungen[I].StartsWith(cKfgWdhVerz) then
+        LWdhVerz := StrToInt(Einstellungen[I].Substring(Length(cKfgWdhVerz), Integer.MaxValue))
+      else if Einstellungen[I].StartsWith(cAktuelleLaufzeitStd) then
+        LAktStd := StrToInt(Einstellungen[I].Substring(Length(cAktuelleLaufzeitStd), Integer.MaxValue))
+      else if Einstellungen[I].StartsWith(cAktuelleLaufzeitMin) then
+        LAktMin := StrToInt(Einstellungen[I].Substring(Length(cAktuelleLaufzeitMin), Integer.MaxValue))
+      else if Einstellungen[I].StartsWith(cAktuelleLaufzeitSek) then
+        LAktSek := StrToInt(Einstellungen[I].Substring(Length(cAktuelleLaufzeitSek), Integer.MaxValue));
     end;
     if LIstStoppuhr then
     begin
       LZaehlrichtungAufsteigend := True;
       cbxZaehlrichtung.Enabled := False;
+      edtZwischenWertSek.Clear;
+      edtZwischenWertSek.Enabled := False;
+      LWdhVerz := 0;
     end
     else
+    begin
       cbxZaehlrichtung.Enabled := FErwEinstGeoeffnet;
+      edtZwischenWertSek.Enabled := FErwEinstGeoeffnet;
+    end;
     cbSignalnachricht.Checked := LSignaltypDialog;
     cbSignalnachricht.Checked := LSignaltypNachricht;
     if LZaehlrichtungAufsteigend then
@@ -620,6 +627,21 @@ begin
       edtAddMinuten.Text := IntToStr(LLaufzeitMinuten);
     if LLaufzeitSekunden <> 0 then
       edtAddSekunden.Text := IntToStr(LLaufzeitSekunden);
+    if LWdhVerz > 0 then
+      edtZwischenWertSek.Text := IntToStr(LWdhVerz);
+    if (LAktStd + LAktMin + LAktSek > 1) and (MessageDlg('Soll die bisher nicht verbrauchte Zeit erneut geladen werden?', TMsgDlgType.mtConfirmation,  [mbYes, mbNo], 0) = mrYes) then
+    begin
+      edtAddStunden.Text := IntToStr(LAktStd);
+      edtAddMinuten.Text := IntToStr(LAktMin);
+      edtAddSekunden.Text := IntToStr(LAktSek);
+      if MessageDlg('Soll direkt fortgesetzt werden?', TMsgDlgType.mtConfirmation, mbYesNo, 0) = mrYes then
+        DoStartTimer();
+    end
+    else
+    begin
+      if (LLaufzeitStunden + LLaufzeitMinuten + LLaufzeitSekunden > 1) and (MessageDlg('Soll die Uhr direkt gestartet werden?', TMsgDlgType.mtConfirmation, mbYesNo, 0) = mrYes) then
+        DoStartTimer();
+    end;
   finally
     Einstellungen.Free;
   end;
@@ -627,6 +649,7 @@ end;
 
 procedure TfrmMain.SaveData(const AFilename: string);
 var
+  LStunden, LMinuten, LSekunden, Ignore: Word;
   Einstellungen: TStringList;
 begin
   Einstellungen := TStringList.Create;
@@ -650,6 +673,18 @@ begin
       Einstellungen.Add(cKfgLaufzeitMinuten + edtAddMinuten.Text);
     if edtAddSekunden.Text <> '' then
       Einstellungen.Add(cKfgLaufzeitSekunden + edtAddSekunden.Text);
+    if edtZwischenWertSek.Text <> '' then
+      Einstellungen.Add(cKfgWdhVerz + edtZwischenWertSek.Text);
+    if (FTimer <> nil) and FTimer.Enabled and (FStopTime - Now < 1) then
+    begin
+      DecodeDateTime(FStopTime - Now, Ignore, Ignore, Ignore, LStunden, LMinuten, LSekunden, Ignore);
+      if LStunden > 0 then
+        Einstellungen.Add(cAktuelleLaufzeitStd + IntToStr(LStunden));
+      if LMinuten > 0 then
+        Einstellungen.Add(cAktuelleLaufzeitMin + IntToStr(LMinuten));
+      if LSekunden > 0 then
+        Einstellungen.Add(cAktuelleLaufzeitSek + IntToStr(LSekunden));
+    end;
     Einstellungen.Add(cKfgStoppuhr + BoolToStr(IstStoppuhr));
     Einstellungen.SaveToFile(AFilename);
   finally
